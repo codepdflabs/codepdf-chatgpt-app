@@ -1,0 +1,306 @@
+openapi: 3.1.0
+info:
+  title: CodePDF ChatGPT Plugin API
+  version: 1.0.0
+  description: >-
+    Generates customizable PDF templates, runnable code for 23 PDF libraries across 8 runtimes,
+    and zero-knowledge AES-GCM encrypted live PDF preview links with decryption passwords.
+servers:
+  - url: https://codepdf.dev
+    description: CodePDF Cloudflare Production Endpoint
+paths:
+  /api/plugin/generate:
+    post:
+      operationId: generatePdfTemplateAndCode
+      summary: Generate PDF template, runnable source code, and encrypted live preview link + password
+      description: >-
+        Builds a CodePDF template for the requested document type or built-in templateSlug,
+        compiles runnable source code for the requested target PDF library, and returns an
+        encrypted live preview URL along with its decryption password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateRequest'
+      responses:
+        '200':
+          description: Template code and encrypted live preview details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateResponse'
+        '429':
+          description: Rate limit exceeded
+  /api/plugin/share:
+    post:
+      operationId: sharePdfTemplate
+      summary: Create a dedicated password-protected share link for a generated template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareRequest'
+      responses:
+        '200':
+          description: Encrypted share link and password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareResponse'
+  /api/mcp:
+    get:
+      operationId: getMcpCapabilities
+      summary: Discover available CodePDF libraries and templates
+      parameters:
+        - name: resource
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [libraries, templates, 'codepdf://libraries/matrix', 'codepdf://templates/catalog']
+        - name: runtime
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: slug
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: MCP capabilities or requested catalog data
+components:
+  schemas:
+    GenerateRequest:
+      type: object
+      required:
+        - library
+      properties:
+        library:
+          type: string
+          description: Target PDF library ID (e.g. react-pdf-renderer, pdf-lib, jspdf, pdfmake, reportlab, weasyprint, fpdf2, questpdf, printpdf, gofpdf, prawn, puppeteer).
+        templateSlug:
+          type: string
+          description: Optional built-in gallery template slug (e.g. invoice-template, resume-template).
+        documentType:
+          type: string
+          enum: [invoice, receipt, resume, certificate, report, proposal, letter, custom]
+        layoutMode:
+          type: string
+          enum: [auto, flow, absolute]
+        title:
+          type: string
+        subtitle:
+          type: string
+        companyName:
+          type: string
+        accentColor:
+          type: string
+        pills:
+          type: array
+          items: { type: string }
+        qrValue:
+          type: string
+        kpis:
+          type: array
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label: { type: string }
+              value: { type: string }
+              subtext: { type: string }
+              accentColor: { type: string }
+        pageSize:
+          type: string
+          enum: [A3, A4, A5, B5, LETTER, LEGAL, TABLOID, EXECUTIVE]
+        orientation:
+          type: string
+          enum: [portrait, landscape]
+        fields:
+          type: array
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+              label: { type: string }
+              type: { type: string, enum: [string, number, boolean, image, array] }
+              sampleValue: { type: string }
+        table:
+          $ref: '#/components/schemas/TableSpec'
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableSpec'
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              heading: { type: string }
+              body: { type: string }
+              pills:
+                type: array
+                items: { type: string }
+              keyValues:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    label: { type: string }
+                    key: { type: string }
+                    value: { type: string }
+              cards:
+                type: array
+                items:
+                  type: object
+                  required: [title, body]
+                  properties:
+                    title: { type: string }
+                    body: { type: string }
+                    badge: { type: string }
+              bullets:
+                type: array
+                items: { type: string }
+              callout:
+                type: object
+                required: [body]
+                properties:
+                  title: { type: string }
+                  body: { type: string }
+                  tone: { type: string, enum: [info, success, warning] }
+              codeBlock:
+                type: object
+                required: [code]
+                properties:
+                  code: { type: string }
+                  language: { type: string }
+              table:
+                $ref: '#/components/schemas/TableSpec'
+              links:
+                type: array
+                items:
+                  type: object
+                  required: [label, url]
+                  properties:
+                    label: { type: string }
+                    url: { type: string }
+              pageBreak: { type: boolean }
+              disableBindings: { type: boolean }
+        footerText:
+          type: string
+        showPageNumbers:
+          type: boolean
+          default: true
+        disableBindings:
+          type: boolean
+        techStack:
+          type: object
+          description: Current project tech stack (runtime, framework, dependencies, devDependencies, environment).
+        projectContext:
+          type: object
+          description: Current project codebase signals (language, usesTypeScript, moduleFormat, packageManager, existingTemplateDir, testDirectory, testFramework, detectedPdfLibrariesInCode, referenceFiles, codingConventions).
+        codeStructure:
+          type: string
+          enum: [file, folder]
+          default: file
+          description: Structure template code into one file (kept in the same folder as .pdftemplate) or one dedicated per-template folder.
+        folder:
+          type: string
+          description: Project-relative folder for .pdftemplate and generated code (default "templates").
+        testsFolder:
+          type: string
+          description: Separate folder for PDF tests (never inside the template folder; default "tests/pdf").
+        includeTests:
+          type: boolean
+          default: false
+          description: Optionally emit a lightweight PDF smoke test scaffold into the separate testsFolder.
+        createPreview:
+          type: boolean
+          default: true
+        passcode:
+          type: string
+          minLength: 12
+          description: Optional custom password (min 12 characters). Auto-generated if omitted.
+        ttlDays:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 7
+    TableSpec:
+      type: object
+      required: [headers]
+      properties:
+        heading: { type: string }
+        headers:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: string }
+        arrayFieldName: { type: string }
+        columnWidths:
+          type: array
+          items: { type: number }
+        columnKeys:
+          type: array
+          items: { type: string }
+    GenerateResponse:
+      type: object
+      properties:
+        projectName: { type: string }
+        library: { type: string }
+        language: { type: string }
+        extension: { type: string }
+        installCommand: { type: string }
+        docsUrl: { type: string }
+        code: { type: string }
+        previewUrl: { type: string }
+        password: { type: string }
+        expiresAt: { type: string }
+        shareInstructions: { type: string }
+        promptUser:
+          type: object
+          properties:
+            previewQuestion: { type: string }
+            shareQuestion: { type: string }
+    ShareRequest:
+      type: object
+      properties:
+        project: { type: object }
+        templateSlug: { type: string }
+        passcode:
+          type: string
+          minLength: 12
+          description: Optional custom password (min 12 characters). Auto-generated if omitted.
+        ttlDays: { type: integer, minimum: 1, maximum: 30, default: 7 }
+    ShareResponse:
+      type: object
+      properties:
+        id: { type: string }
+        shareUrl: { type: string }
+        password: { type: string }
+        expiresAt: { type: string }

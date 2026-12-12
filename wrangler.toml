@@ -1,0 +1,22 @@
+name = "codepdf-chatgpt-plugin"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+
+[vars]
+CODEPDF_BASE_URL = "https://codepdf.dev"
+PLUGIN_REQUIRE_AUTH = "false"
+TRUST_PROXY = "false"
+
+# Cloudflare OOTB edge rate limiter (40 req / 60s per client IP, shared across isolates in each PoP)
+[[ratelimits]]
+name = "PLUGIN_RATE_LIMITER"
+namespace_id = "1005"
+simple = { limit = 40, period = 60 }
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/*.yaml"]
+
+# Optional production secrets:
+# npx wrangler secret put PLUGIN_API_KEY
+# npx wrangler secret put CODEPDF_SHARE_API_KEY
